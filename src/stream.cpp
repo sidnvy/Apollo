@@ -1903,6 +1903,17 @@ namespace stream {
     auto video_port = net::map_port(VIDEO_STREAM_PORT);
     auto audio_port = net::map_port(AUDIO_STREAM_PORT);
 
+    auto cleanup = util::fail_guard([&]() {
+      boost::system::error_code close_ec;
+      if (ctx.audio_sock.is_open()) {
+        ctx.audio_sock.close(close_ec);
+      }
+      if (ctx.video_sock.is_open()) {
+        ctx.video_sock.close(close_ec);
+      }
+      ctx.control_server._host.reset();
+    });
+
     if (ctx.control_server.bind(address_family, control_port)) {
       BOOST_LOG(error) << "Couldn't bind Control server to port ["sv << control_port << "], likely another process already bound to the port"sv;
 
@@ -1953,6 +1964,7 @@ namespace stream {
 
     ctx.recv_thread = std::thread {recvThread, std::ref(ctx)};
 
+    cleanup.disable();
     return 0;
   }
 
